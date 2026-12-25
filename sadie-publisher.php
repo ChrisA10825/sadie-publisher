@@ -1463,11 +1463,11 @@ class Sadie_Publisher {
             // [theme-php-lock-01] functions.php, and any file it loads, runs on every request, this
             // endpoint included. A bad write there takes the site down with no remote way back
             // (travelbughealth.com, 2026-12-25). There is no override. Putting back a stored backup still works.
-            if ($rel === 'functions.php') {
+            if (strtolower($rel) === 'functions.php') {
                 return new WP_Error('forbidden', 'functions.php cannot be written through this endpoint. Use action=restore with a stored backup, or the hosting file manager.', ['status' => 403]);
             }
             $boot = is_file($dir . '/functions.php') ? (string) file_get_contents($dir . '/functions.php') : '';
-            if (substr($rel, -4) === '.php' && $boot !== '' && strpos($boot, basename($rel)) !== false) {
+            if (strtolower(substr($rel, -4)) === '.php' && $boot !== '' && stripos($boot, basename($rel)) !== false) {
                 return new WP_Error('forbidden', $rel . ' is loaded by functions.php on every request, so it is locked too.', ['status' => 403]);
             }
         } else {
