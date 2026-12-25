@@ -3,7 +3,7 @@
  * Plugin Name: Sadie Publisher
  * Plugin URI: https://brotherlyseo.com
  * Description: Sadie's on-site agent. Content publishing, SEO meta management, internal-link injection, page-state probe, and operational monitoring for Brotherly SEO clients.
- * Version: 3.3.0
+ * Version: 3.3.1
  * Author: Brotherly SEO
  * License: GPL v2 or later
  * Text Domain: sadie-publisher
@@ -344,7 +344,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SADIE_PUBLISHER_VERSION', '3.3.0');
+define('SADIE_PUBLISHER_VERSION', '3.3.1');
 define('SADIE_PUBLISHER_KEY_GRACE', 600); // v3.3.0: seconds the previous key stays valid after /rotate-key
 define('SADIE_PUBLISHER_MIN_PHP', '7.4');
 define('SADIE_PUBLISHER_RATE_LIMIT', 30); // requests per minute
@@ -1460,8 +1460,15 @@ class Sadie_Publisher {
                 return new WP_Error('bad_request', 'content (string) is required.', ['status' => 400]);
             }
             $content = $body['content'];
-            if (basename($rel) === 'functions.php' && $rel === 'functions.php' && empty($body['allow_bootstrap'])) {
-                return new WP_Error('forbidden', 'functions.php loads on REST requests; a fatal there removes the restore path. Pass allow_bootstrap=true to accept that.', ['status' => 403]);
+            // [theme-php-lock-01] functions.php, and any file it loads, runs on every request, this
+            // endpoint included. A bad write there takes the site down with no remote way back
+            // (travelbughealth.com, 2026-12-25). There is no override. Putting back a stored backup still works.
+            if ($rel === 'functions.php') {
+                return new WP_Error('forbidden', 'functions.php cannot be written through this endpoint. Use action=restore with a stored backup, or the hosting file manager.', ['status' => 403]);
+            }
+            $boot = is_file($dir . '/functions.php') ? (string) file_get_contents($dir . '/functions.php') : '';
+            if (substr($rel, -4) === '.php' && $boot !== '' && strpos($boot, basename($rel)) !== false) {
+                return new WP_Error('forbidden', $rel . ' is loaded by functions.php on every request, so it is locked too.', ['status' => 403]);
             }
         } else {
             return new WP_Error('bad_request', 'action must be write, restore or backups.', ['status' => 400]);
